@@ -1,0 +1,418 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// SQLite doesn't support enums — we use String (values: JE, AE, EE, AO, SE, ACOS)
+// MaterialCategory: Conductor, Transformer, Pole, Cable, Hardware, Meter, Other
+// UnitOfMeasurement: Nos, Meter, KG, Set, Roll, Lot
+// WorkType: New_Connection, Maintenance, Upgradation, Fault_Restoration, Capital_Work, Deposit_Work
+// ApprovalStatus: Draft, Submitted_to_AE, Approved_by_AE, ... Sanctioned, Rejected
+// ApprovalAction: Approved, Rejected, Forwarded, Returned_for_Correction, Sanctioned
+// IndentStatus: Draft, Submitted_to_AE, Approved_by_AE, Submitted_to_ACOS, Material_Issued, Partially_Issued, Rejected
+// BudgetDebitStatus: Pending, Debited | WimStatus: Active, Closed, Cancelled
+// AtdStatus: Pending, Received, Verified_by_ACOS, Booked_by_AO
+// AssetStatus: Active, Disposed, Condemned | MaterialType: Transformer, Line_Material
+
+model User {
+  id             Int         @id @default(autoincrement())
+  employee_id    String      @unique
+  first_name     String
+  last_name      String
+  designation    String
+  department     String
+  mobile_number  String
+  email          String      @unique
+  password       String
+  reporting_to   Int?
+  is_active      Boolean     @default(true)
+  created_at     DateTime    @default(now())
+  updated_at     DateTime    @updatedAt
+
+  supervisor             User?              @relation("UserReporting", fields: [reporting_to], references: [id])
+  subordinates           User[]             @relation("UserReporting")
+  prepared_estimates     Estimate[]         @relation("PreparedBy")
+  sanctioned_wims        WimRegister[]      @relation("SanctionedBy")
+  approval_remarks       ApprovalRemark[]
+  material_indents       MaterialIndent[]   @relation("RequestedBy")
+  approved_indents       MaterialIndent[]   @relation("IndentApprovedBy")
+  srn_received_by        StoreReceiveNote[] @relation("ReceivedBy")
+  sin_issued_by          StoreIssueNote[]   @relation("IssuedBy")
+  sin_issued_to          StoreIssueNote[]   @relation("IssuedTo")
+  atd_circle_ao          AtdRegister[]
+  calculator_prepared_by EstimateCalculator[]
+
+  @@map("users")
+}
+
+model BudgetHead {
+  id                          Int      @id @default(autoincrement())
+  budget_head_code            String   @unique
+  budget_head_name            String
+  financial_year              String
+  sanctioned_amount           Decimal  @default(0)
+  provisional_debit           Decimal  @default(0)
+  final_debit                 Decimal  @default(0)
+  created_at                  DateTime @default(now())
+  updated_at                  DateTime @updatedAt
+
+  estimates                   Estimate[]
+  estimates_ao_cleared        Estimate[]            @relation("EstimateAOClearedBudgetHead")
+  wim_records                 WimRegister[]
+  assets                      AssetRegister[]
+
+  @@map("budget_heads")
+}
+
+model StoreRateList {
+  id                  Int               @id @default(autoincrement())
+  material_code       String            @unique
+  material_name       String
+  material_category   String
+  unit_of_measurement String
+  issue_rate          Decimal           @default(0)
+  effective_date      DateTime
+  created_at          DateTime          @default(now())
+  updated_at          DateTime          @updatedAt
+
+  current_rates        CurrentStoreRate[]
+  inventory            StoreInventory?
+  estimate_materials   EstimateMaterial[]
+  dismantled_materials EstimateDismantledMaterial[]
+  srn_materials        SrnMaterial[]
+  sin_materials        SinMaterial[]
+
+  @@map("store_rate_list")
+}
+
+model CurrentStoreRate {
+  id             Int           @id @default(autoincrement())
+  material_id    Int
+  current_rate   Decimal       @default(0)
+  effective_from DateTime
+  effective_to   DateTime?
+  remarks        String?
+  created_at     DateTime      @default(now())
+  updated_at     DateTime      @updatedAt
+
+  material StoreRateList @relation(fields: [material_id], references: [id])
+
+  @@map("current_store_rates")
+}
+
+model StoreInventory {
+  id                  Int               @id @default(autoincrement())
+  material_id         Int               @unique
+  material_code       String
+  unit_of_measurement String
+  opening_stock       Decimal           @default(0)
+  received_quantity   Decimal           @default(0)
+  issued_quantity     Decimal           @default(0)
+  created_at          DateTime          @default(now())
+  updated_at          DateTime          @updatedAt
+
+  material StoreRateList @relation(fields: [material_id], references: [id])
+
+  @@map("store_inventory")
+}
+
+model DelegationOfPower {
+  id               Int         @id @default(autoincrement())
+  designation      String
+  minimum_amount   Decimal     @default(0)
+  maximum_amount   Decimal     @default(0)
+  financial_year   String
+  remarks          String?
+  created_at       DateTime    @default(now())
+  updated_at       DateTime    @updatedAt
+
+  @@map("delegation_of_power")
+}
+
+model Estimate {
+  id                       Int            @id @default(autoincrement())
+  estimate_number          String         @unique
+  work_name                String
+  work_location            String
+  work_description         String?
+  budget_head_id           Int
+  ao_cleared_budget_head_id Int?          // Final budget head set by AO before sanction
+  estimated_amount         Decimal        @default(0)
+  grand_total              Decimal        @default(0)
+  work_type                String
+  sub_division             String
+  prepared_by              Int
+  date_of_preparation      DateTime
+  sld_enclosed             Boolean        @default(false)
+  sld_attachment           String?
+  notes                    String?
+  approval_status          String         @default("Draft")
+  sanction_number          String?
+  sanction_date            DateTime?
+  sanction_attachment      String?        // Terms & conditions file
+  created_at               DateTime       @default(now())
+  updated_at               DateTime       @updatedAt
+
+  budget_head              BudgetHead               @relation(fields: [budget_head_id], references: [id])
+  ao_cleared_budget_head   BudgetHead?              @relation("EstimateAOClearedBudgetHead", fields: [ao_cleared_budget_head_id], references: [id])
+  preparer                 User                     @relation("PreparedBy", fields: [prepared_by], references: [id])
+  materials                EstimateMaterial[]
+  dismantled_materials     EstimateDismantledMaterial[]
+  wim_records              WimRegister[]
+  approval_remarks         ApprovalRemark[]
+
+  @@map("estimates")
+}
+
+model EstimateMaterial {
+  id                  Int               @id @default(autoincrement())
+  estimate_id         Int
+  material_id         Int
+  quantity            Decimal           @default(0)
+  unit_of_measurement String
+  issue_rate          Decimal           @default(0)
+  line_total          Decimal           @default(0)
+  created_at          DateTime          @default(now())
+
+  estimate Estimate      @relation(fields: [estimate_id], references: [id], onDelete: Cascade)
+  material StoreRateList @relation(fields: [material_id], references: [id])
+
+  @@map("estimate_materials")
+}
+
+model EstimateDismantledMaterial {
+  id                  Int               @id @default(autoincrement())
+  estimate_id         Int
+  material_id         Int
+  quantity            Decimal           @default(0)
+  unit_of_measurement String
+  rate                Decimal           @default(0)
+  line_total          Decimal           @default(0)
+  material_type       String
+  rebate_percentage   Decimal           @default(0)
+  rebate_amount       Decimal           @default(0)
+  created_at          DateTime          @default(now())
+
+  estimate Estimate      @relation(fields: [estimate_id], references: [id], onDelete: Cascade)
+  material StoreRateList @relation(fields: [material_id], references: [id])
+
+  @@map("estimate_dismantled_materials")
+}
+
+model WimRegister {
+  id                  Int       @id @default(autoincrement())
+  wim_number          Int
+  full_wim_number     String    @unique
+  estimate_id         Int
+  work_name           String
+  sanctioned_amount   Decimal   @default(0)
+  budget_head_id      Int
+  sub_division_code  String
+  financial_year      String
+  wim_serial_number  Int
+  date_of_sanction   DateTime
+  sanction_number    String?
+  sanction_attachment String?
+  sanctioned_by      Int
+  wim_status         String    @default("Active")
+  remarks            String?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  estimate     Estimate        @relation(fields: [estimate_id], references: [id])
+  budget_head  BudgetHead      @relation(fields: [budget_head_id], references: [id])
+  sanctioner   User            @relation("SanctionedBy", fields: [sanctioned_by], references: [id])
+  indents      MaterialIndent[]
+  sin_records  StoreIssueNote[]
+
+  @@map("wim_register")
+}
+
+model ApprovalRemark {
+  id                   Int            @id @default(autoincrement())
+  estimate_id          Int
+  approving_authority  Int
+  designation          String
+  action_date          DateTime
+  action_taken         String
+  remarks              String?
+  created_at           DateTime       @default(now())
+
+  estimate  Estimate @relation(fields: [estimate_id], references: [id])
+  authority User     @relation(fields: [approving_authority], references: [id])
+
+  @@map("approval_remarks")
+}
+
+model MaterialIndent {
+  id                       Int          @id @default(autoincrement())
+  indent_number            String       @unique
+  wim_id                   Int
+  indent_date              DateTime
+  requested_by             Int
+  sub_division             String
+  purpose                  String?
+  indent_status            String       @default("Draft")
+  approved_by              Int?
+  approval_date            DateTime?
+  approval_remarks         String?
+  deposit_receipt_no       String?
+  deposit_receipt_date     DateTime?
+  deposit_receipt_attachment String?
+  remarks                  String?
+  created_at               DateTime     @default(now())
+  updated_at               DateTime     @updatedAt
+
+  wim         WimRegister      @relation(fields: [wim_id], references: [id])
+  requester   User             @relation("RequestedBy", fields: [requested_by], references: [id])
+  approver    User?            @relation("IndentApprovedBy", fields: [approved_by], references: [id])
+  sin_records StoreIssueNote[]
+
+  @@map("material_indents")
+}
+
+model StoreReceiveNote {
+  id             Int      @id @default(autoincrement())
+  srn_number     String   @unique
+  receive_date   DateTime
+  supplier_name  String
+  invoice_number String
+  invoice_date   DateTime
+  received_by    Int
+  total_amount   Decimal  @default(0)
+  remarks        String?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  receiver      User          @relation("ReceivedBy", fields: [received_by], references: [id])
+  materials     SrnMaterial[]
+  atd_records   AtdRegister[]
+
+  @@map("store_receive_notes")
+}
+
+model SrnMaterial {
+  id                  Int               @id @default(autoincrement())
+  srn_id              Int
+  material_id         Int
+  received_quantity   Decimal           @default(0)
+  unit_of_measurement String
+  rate                Decimal           @default(0)
+  line_total          Decimal           @default(0)
+  created_at          DateTime          @default(now())
+
+  srn      StoreReceiveNote @relation(fields: [srn_id], references: [id], onDelete: Cascade)
+  material StoreRateList    @relation(fields: [material_id], references: [id])
+
+  @@map("srn_materials")
+}
+
+model StoreIssueNote {
+  id                  Int               @id @default(autoincrement())
+  sin_number          String            @unique
+  indent_id           Int?
+  wim_id              Int
+  issue_date          DateTime
+  issued_by           Int
+  issued_to           Int
+  total_issue_amount  Decimal           @default(0)
+  budget_debit_status String            @default("Pending")
+  remarks             String?
+  created_at          DateTime          @default(now())
+  updated_at          DateTime          @updatedAt
+
+  indent    MaterialIndent? @relation(fields: [indent_id], references: [id])
+  wim       WimRegister     @relation(fields: [wim_id], references: [id])
+  issuer    User            @relation("IssuedBy", fields: [issued_by], references: [id])
+  recipient User            @relation("IssuedTo", fields: [issued_to], references: [id])
+  materials SinMaterial[]
+
+  @@map("store_issue_notes")
+}
+
+model SinMaterial {
+  id                  Int               @id @default(autoincrement())
+  sin_id              Int
+  material_id         Int
+  issued_quantity     Decimal           @default(0)
+  unit_of_measurement String
+  rate_at_issue       Decimal           @default(0)
+  amount              Decimal           @default(0)
+  created_at          DateTime          @default(now())
+
+  sin      StoreIssueNote @relation(fields: [sin_id], references: [id], onDelete: Cascade)
+  material StoreRateList  @relation(fields: [material_id], references: [id])
+
+  @@map("sin_materials")
+}
+
+model AtdRegister {
+  id                      Int       @id @default(autoincrement())
+  atd_number              String    @unique
+  atd_date                DateTime
+  srn_id                  Int
+  supplier_name           String
+  atd_amount              Decimal   @default(0)
+  head_office_ao_reference String?
+  circle_ao_id            Int
+  atd_status              String    @default("Pending")
+  remarks                 String?
+  created_at              DateTime  @default(now())
+  updated_at              DateTime  @updatedAt
+
+  srn       StoreReceiveNote @relation(fields: [srn_id], references: [id])
+  circle_ao User             @relation(fields: [circle_ao_id], references: [id])
+  assets    AssetRegister[]
+
+  @@map("atd_register")
+}
+
+model AssetRegister {
+  id                     Int         @id @default(autoincrement())
+  asset_number           String      @unique
+  atd_id                 Int
+  srn_id                 Int?
+  asset_name             String
+  asset_value            Decimal     @default(0)
+  date_of_capitalization DateTime
+  budget_head_id         Int
+  asset_status           String    @default("Active")
+  remarks                String?
+  created_at             DateTime    @default(now())
+  updated_at             DateTime    @updatedAt
+
+  atd         AtdRegister @relation(fields: [atd_id], references: [id])
+  budget_head BudgetHead  @relation(fields: [budget_head_id], references: [id])
+
+  @@map("asset_register")
+}
+
+model EstimateCalculator {
+  id                       Int      @id @default(autoincrement())
+  estimate_reference_name  String
+  date                     DateTime
+  prepared_by              Int
+  a_new_material_cost      Decimal  @default(0)
+  b_labour_cost            Decimal  @default(0)
+  c_civil_work             Decimal  @default(0)
+  dismantled_material_total Decimal @default(0)
+  i_dismantled_cost        Decimal  @default(0)
+  d_total_cost             Decimal  @default(0)
+  f_overhead_charges       Decimal  @default(0)
+  g_total_estimate_cost    Decimal  @default(0)
+  transformer_rebate       Decimal  @default(0)
+  line_material_rebate     Decimal  @default(0)
+  total_rebate_to_consumer Decimal  @default(0)
+  net_estimate_cost        Decimal  @default(0)
+  remarks                  String?
+  created_at               DateTime @default(now())
+  updated_at               DateTime @updatedAt
+
+  preparer User @relation(fields: [prepared_by], references: [id])
+
+  @@map("estimate_calculator")
+}

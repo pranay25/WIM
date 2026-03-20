@@ -1,0 +1,53 @@
+═══════════════════════════════════════════════════════════
+  QUICK FIX CHECKLIST - EST-2026-0006 Not Showing in WIM
+═══════════════════════════════════════════════════════════
+
+✅ VERIFIED: EST-2026-0006 IS sanctioned and SHOULD appear!
+✅ VERIFIED: Backend API is working correctly!
+❌ ISSUE: Frontend is showing cached/old data
+
+═══════════════════════════════════════════════════════════
+  DO THIS NOW (5 Minutes):
+═══════════════════════════════════════════════════════════
+
+□ Step 1: STOP both servers (Ctrl+C in both terminals)
+
+□ Step 2: START Backend
+   cd c:\Users\prana\OneDrive\Desktop\WIM\jhalawar-wms\backend
+   npm start
+   (Wait for "Server running" message)
+
+□ Step 3: START Frontend
+   cd c:\Users\prana\OneDrive\Desktop\WIM\jhalawar-wms\frontend
+   npm start
+   (Wait for "Compiled successfully" message)
+
+□ Step 4: CLEAR Browser Cache
+   - Close ALL localhost:3000 tabs
+   - Open new tab
+   - Press Ctrl+Shift+Delete
+   - Clear "Cached images and files"
+   - OR use Incognito mode (Ctrl+Shift+N)
+
+□ Step 5: TEST
+   - Login as AO (ao@jvvnl.com / Admin@123)
+   - Go to WIM → Generate WIM
+   - EST-2026-0006 should now appear!
+
+═══════════════════════════════════════════════════════════
+  Expected Result:
+═══════════════════════════════════════════════════════════
+
+Dropdown should show:
+  "EST-2026-0006 - ffggf (₹80,000.00)"
+
+═══════════════════════════════════════════════════════════
+  If Still Not Working:
+═══════════════════════════════════════════════════════════
+
+1. Press F12 in browser
+2. Go to Console tab
+3. Look for red errors
+4. Share screenshot of errors
+
+═══════════════════════════════════════════════════════════
