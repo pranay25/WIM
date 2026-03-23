@@ -9,34 +9,46 @@ A full-stack web application for managing work estimates, sanctions, material ma
 ## Tech Stack
 
 
-| Layer    | Technology                                   |
-| -------- | -------------------------------------------- |
-| Frontend | React.js + Tailwind CSS                      |
-| Backend  | Node.js + Express.js                         |
-| Database | **SQLite** (single file — no install needed) |
-| ORM      | Prisma                                       |
-| Auth     | JWT (Role-Based)                             |
-| PDF      | PDFKit                                       |
-| Email    | Nodemailer                                   |
+| Layer    | Technology                                         |
+| -------- | -------------------------------------------------- |
+| Frontend | React.js + Tailwind CSS                            |
+| Backend  | Node.js + Express.js                               |
+| Database | **PostgreSQL** (local Docker or Render; see below) |
+| ORM      | Prisma                                             |
+| Auth     | JWT (Role-Based)                                   |
+| PDF      | PDFKit                                             |
+| Email    | Nodemailer                                         |
 
 
 ---
 
-## Quick Start (3 steps)
+## Quick Start (local development)
 
-**You only need Node.js installed.** No database server to install — the app uses SQLite (a single file).
+You need **Node.js** and a **PostgreSQL** instance (easiest: Docker).
+
+### 0. Start PostgreSQL (example with Docker)
+
+```bash
+docker run --name wms-pg -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=jhalawar_wms -p 5432:5432 -d postgres:16
+```
 
 ### 1. Backend
 
 ```bash
 cd jhalawar-wms/backend
+# Copy .env.example to .env, then set:
+#   DATABASE_URL="postgresql://postgres:devpass@localhost:5432/jhalawar_wms"
+#   JWT_SECRET="any-long-string-for-local-dev"
+
 npm install
-npm run db:setup
+npm run db:setup 
 ```
 
-That’s it for the database. `db:setup` creates the database file, tables, and demo data in one go. The database file is saved as `backend/prisma/dev.db`.
+`db:setup` runs migrations, generates the Prisma client, and seeds demo users.
 
-*(Optional)* Copy `backend/.env.example` to `backend/.env` if you want to change JWT secret or port. The app runs without it.
+### 1b. Without Docker
+
+Use any PostgreSQL 14+ host and set `DATABASE_URL` in `backend/.env` (see `backend/.env.example`).
 
 ### 2. Frontend
 
@@ -142,9 +154,11 @@ Users can **switch layout** anytime from the sidebar footer (**Switch to mobile*
 - Estimate PDF (with JPR5-969 summary)
 - WIM Broadcast PDF
 - Store Issue Note (SIN) PDF - 3 copies
-- Store Receive Note (SRN) PDF
+- 
 
 ### Email Notifications (10 events)
+
+- Store Receive Note (SRN) PDF
 
 - Estimate submitted → AE
 - Estimate approved by AE → EE
@@ -182,11 +196,12 @@ Users can **switch layout** anytime from the sidebar footer (**Switch to mobile*
 
 ---
 
-## Database (SQLite)
+## Database (PostgreSQL)
 
-- **File:** `backend/prisma/dev.db` (created automatically when you run `npm run db:setup`)
-- **Reset database:** Delete `dev.db` and run `npm run db:setup` again in the backend folder.
-- **View data:** Run `npm run db:studio` in the backend folder to open Prisma Studio in your browser.
+- **Connection:** Set `DATABASE_URL` in `backend/.env` (see `.env.example`).
+- **Migrations:** `backend/prisma/migrations/` — production uses `npx prisma migrate deploy` (see Render start command in **HOSTING.md**).
+- **Reset (local):** Drop/recreate the database or use a new database name, then `npx prisma migrate dev` and `npm run db:seed`.
+- **View data:** `cd backend && npm run db:studio`
 
 19 tables covering:
 
@@ -202,15 +217,20 @@ Users can **switch layout** anytime from the sidebar footer (**Switch to mobile*
 
 ---
 
-## Hosting online (Firebase + free backend)
+## Hosting online (PostgreSQL + Render + Firebase)
 
-**Full step-by-step guide:** **[HOSTING.md](./HOSTING.md)** — GitHub, Render (API), Firebase Hosting (Spark, no Cloud Functions), environment variables, CORS, build commands, and troubleshooting.
+**Full step-by-step guide:** **[HOSTING.md](./HOSTING.md)** — ordered for first-time setup:
 
-**Short version:** Spark plan hosts only the **React build**. The **Node API** runs on **Render** (or similar). Set `REACT_APP_API_URL` before `npm run build`, then `firebase deploy --only hosting`. Backend `FRONTEND_URL` can list both `https://PROJECT.web.app` and `https://PROJECT.firebaseapp.com` (comma-separated).
+1. Push code to **GitHub**
+2. Create **PostgreSQL** on Render → link it to a **Web Service** (`DATABASE_URL` is set automatically)
+3. Deploy **API**; run **seed** once in Render Shell
+4. Build **frontend** with `REACT_APP_API_URL` → **Firebase Hosting**
+
+Spark plan = static hosting only; the API always runs on **Render** with **PostgreSQL** (not SQLite).
 
 ---
 
-## Project Structure
+## zProject Structure
 
 ```
 jhalawar-wms/

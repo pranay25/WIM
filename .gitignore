@@ -11,7 +11,7 @@ backend/.env
 frontend/.env
 frontend/.env.production
 
-# Database (local SQLite)
+# Local DB artifacts (legacy SQLite — project uses PostgreSQL now)
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
 
