@@ -159,7 +159,6 @@ Users can **switch layout** anytime from the sidebar footer (**Switch to mobile*
 ### Email Notifications (10 events)
 
 - Store Receive Note (SRN) PDF
-
 - Estimate submitted → AE
 - Estimate approved by AE → EE
 - Estimate approved by EE → AO (budget check)
